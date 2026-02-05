@@ -24,6 +24,11 @@
                     <li><a href="#aretes">Aretes</a></li>
                     <li><a href="#anillos">Anillos</a></li>
                     <li><a href="#contacto" class="btn-nav">Contacto</a></li>
+                    <li>
+                        <button id="cart-btn" class="cart-button">
+                            🛒 Carrito <span id="cart-count" class="cart-count">0</span>
+                        </button>
+                    </li>
                 </ul>
             </div>
         </nav>
@@ -308,5 +313,220 @@
             </div>
         </div>
     </footer>
+
+    <!-- Cart Sidebar -->
+    <div id="cart-sidebar" class="cart-sidebar">
+        <div class="cart-header">
+            <h2>🛒 Mi Carrito</h2>
+            <button id="close-cart" class="close-cart">&times;</button>
+        </div>
+        <div id="cart-items" class="cart-items">
+            <p class="empty-cart">Tu carrito está vacío</p>
+        </div>
+        <div class="cart-footer">
+            <div class="cart-total">
+                <span>Total:</span>
+                <span id="cart-total-price">$0</span>
+            </div>
+            <button id="checkout-btn" class="btn-checkout">Finalizar Compra</button>
+            <button id="clear-cart-btn" class="btn-clear-cart">Vaciar Carrito</button>
+        </div>
+    </div>
+
+    <div id="cart-overlay" class="cart-overlay"></div>
+
+    <script>
+        // Carrito de compras
+        let cart = [];
+        let cartCount = 0;
+        let cartTotal = 0;
+
+        // Elementos del DOM
+        const cartBtn = document.getElementById('cart-btn');
+        const cartSidebar = document.getElementById('cart-sidebar');
+        const cartOverlay = document.getElementById('cart-overlay');
+        const closeCartBtn = document.getElementById('close-cart');
+        const cartItemsContainer = document.getElementById('cart-items');
+        const cartCountElement = document.getElementById('cart-count');
+        const cartTotalPrice = document.getElementById('cart-total-price');
+        const checkoutBtn = document.getElementById('checkout-btn');
+        const clearCartBtn = document.getElementById('clear-cart-btn');
+        const buyButtons = document.querySelectorAll('.btn-buy');
+
+        // Abrir carrito
+        cartBtn.addEventListener('click', () => {
+            cartSidebar.classList.add('active');
+            cartOverlay.classList.add('active');
+        });
+
+        // Cerrar carrito
+        closeCartBtn.addEventListener('click', closeCart);
+        cartOverlay.addEventListener('click', closeCart);
+
+        function closeCart() {
+            cartSidebar.classList.remove('active');
+            cartOverlay.classList.remove('active');
+        }
+
+        // Agregar productos al carrito
+        buyButtons.forEach((button, index) => {
+            button.addEventListener('click', (e) => {
+                const productCard = e.target.closest('.product-card');
+                const productName = productCard.querySelector('h3').textContent;
+                const productMaterial = productCard.querySelector('.product-material').textContent;
+                const productPriceText = productCard.querySelector('.product-price').textContent;
+                const productPrice = parseFloat(productPriceText.replace('$', ''));
+                const productImage = productCard.querySelector('.product-image img').src;
+
+                const product = {
+                    id: Date.now() + index,
+                    name: productName,
+                    material: productMaterial,
+                    price: productPrice,
+                    image: productImage
+                };
+
+                addToCart(product);
+                
+                // Animación del botón
+                e.target.textContent = '✓ Agregado';
+                e.target.style.background = 'linear-gradient(135deg, #4caf50, #45a049)';
+                
+                setTimeout(() => {
+                    e.target.textContent = 'Solicitar';
+                    e.target.style.background = '';
+                }, 1500);
+            });
+        });
+
+        // Función para agregar al carrito
+        function addToCart(product) {
+            cart.push(product);
+            cartCount++;
+            cartTotal += product.price;
+            updateCart();
+            
+            // Mostrar notificación
+            showNotification('Producto agregado al carrito');
+        }
+
+        // Función para eliminar del carrito
+        function removeFromCart(productId) {
+            const index = cart.findIndex(item => item.id === productId);
+            if (index !== -1) {
+                cartTotal -= cart[index].price;
+                cart.splice(index, 1);
+                cartCount--;
+                updateCart();
+                showNotification('Producto eliminado del carrito');
+            }
+        }
+
+        // Actualizar carrito
+        function updateCart() {
+            cartCountElement.textContent = cartCount;
+            cartTotalPrice.textContent = `$${cartTotal.toFixed(2)}`;
+
+            if (cart.length === 0) {
+                cartItemsContainer.innerHTML = '<p class="empty-cart">Tu carrito está vacío</p>';
+                checkoutBtn.disabled = true;
+            } else {
+                checkoutBtn.disabled = false;
+                cartItemsContainer.innerHTML = cart.map(item => `
+                    <div class="cart-item">
+                        <img src="${item.image}" alt="${item.name}" class="cart-item-image">
+                        <div class="cart-item-details">
+                            <div class="cart-item-title">${item.name}</div>
+                            <div class="cart-item-material">${item.material}</div>
+                            <div class="cart-item-price">$${item.price.toFixed(2)}</div>
+                        </div>
+                        <button class="remove-item" onclick="removeFromCart(${item.id})">×</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // Vaciar carrito
+        clearCartBtn.addEventListener('click', () => {
+            if (cart.length > 0) {
+                if (confirm('¿Estás seguro de que quieres vaciar el carrito?')) {
+                    cart = [];
+                    cartCount = 0;
+                    cartTotal = 0;
+                    updateCart();
+                    showNotification('Carrito vaciado');
+                }
+            }
+        });
+
+        // Finalizar compra
+        checkoutBtn.addEventListener('click', () => {
+            if (cart.length > 0) {
+                const itemsList = cart.map(item => `${item.name} - $${item.price}`).join('\n');
+                const message = `¡Gracias por tu compra!\n\nProductos:\n${itemsList}\n\nTotal: $${cartTotal.toFixed(2)}\n\nNos pondremos en contacto contigo pronto.`;
+                
+                alert(message);
+                
+                // Limpiar carrito después de la compra
+                cart = [];
+                cartCount = 0;
+                cartTotal = 0;
+                updateCart();
+                closeCart();
+            }
+        });
+
+        // Función para mostrar notificaciones
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 100px;
+                right: 20px;
+                background: linear-gradient(135deg, #C9A067, #D4AF37);
+                color: white;
+                padding: 1rem 2rem;
+                border-radius: 50px;
+                box-shadow: 0 5px 20px rgba(201, 160, 103, 0.4);
+                z-index: 3000;
+                font-family: 'Montserrat', sans-serif;
+                font-weight: 600;
+                animation: slideIn 0.3s ease;
+            `;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => notification.remove(), 300);
+            }, 2000);
+        }
+
+        // Añadir estilos para las animaciones
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from {
+                    transform: translateX(400px);
+                    opacity: 0;
+                }
+                to {
+                    transform: translateX(0);
+                    opacity: 1;
+                }
+            }
+            @keyframes slideOut {
+                from {
+                    transform: translateX(0);
+                    opacity: 1;
+                }
+                to {
+                    transform: translateX(400px);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
 </body>
 </html>
